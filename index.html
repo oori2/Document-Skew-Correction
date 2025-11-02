@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Skew Correction</title>
+    <!-- Load Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .image-container {
+            border: 2px dashed #cbd5e1;
+            background-color: #f8fafc;
+        }
+        img {
+            max-width: 100%;
+            height: auto;
+            max-height: 500px;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="container mx-auto bg-white shadow-xl rounded-lg p-6 md:p-10">
+        
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Document Skew Correction</h1>
+            <p class="text-lg text-gray-600 mt-2">Upload a skewed document to automatically straighten it.</p>
+        </div>
+
+        <!-- File Upload Area -->
+        <div class="mb-6">
+            <label for="file-upload" class="block text-sm font-medium text-gray-700 mb-2">Upload Image:</label>
+            <input id="file-upload" name="file-upload" type="file" accept="image/png, image/jpeg"
+                   class="block w-full text-sm text-gray-500
+                          file:mr-4 file:py-2 file:px-4
+                          file:rounded-lg file:border-0
+                          file:text-sm file:font-semibold
+                          file:bg-blue-50 file:text-blue-700
+                          hover:file:bg-blue-100 cursor-pointer">
+        </div>
+
+        <!-- Status Message Area -->
+        <div id="status-message" class="text-center p-4 rounded-lg mb-6 hidden"></div>
+
+        <!-- Image Comparison Section -->
+        <div classclass="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- Original Image -->
+            <div>
+                <h2 class="text-2xl font-semibold text-gray-700 mb-4 text-center">Original</h2>
+                <div id="original-container" class="image-container rounded-lg p-4 min-h-[300px] flex items-center justify-center">
+                    <img id="original-image" src="" alt="Original Image" class="hidden rounded">
+                    <span id="original-placeholder" class="text-gray-400">Your original image will appear here.</span>
+                </div>
+            </div>
+            
+            <!-- Corrected Image -->
+            <div>
+                <h2 class="text-2xl font-semibold text-gray-700 mb-4 text-center">Corrected</h2>
+                <div id="corrected-container" class="image-container rounded-lg p-4 min-h-[300px] flex items-center justify-center">
+                    <img id="corrected-image" src="" alt="Corrected Image" class="hidden rounded">
+                    <span id="corrected-placeholder" class="text-gray-400">Your corrected image will appear here.</span>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        const fileUpload = document.getElementById('file-upload');
+        const originalImage = document.getElementById('original-image');
+        const originalPlaceholder = document.getElementById('original-placeholder');
+        const correctedImage = document.getElementById('corrected-image');
+        const correctedPlaceholder = document.getElementById('corrected-placeholder');
+        const statusMessage = document.getElementById('status-message');
+
+        // The URL for our Python backend
+        // This assumes the Flask server is running on its default port (5000)
+        const API_URL = 'http://127.0.0.1:5000/correct-skew';
+
+        fileUpload.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) {
+                return;
+            }
+
+            // --- 1. Display Original Image ---
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                originalImage.src = e.target.result;
+                originalImage.classList.remove('hidden');
+                originalPlaceholder.classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+
+            // --- 2. Reset Corrected Image Area ---
+            correctedImage.src = '';
+            correctedImage.classList.add('hidden');
+            correctedPlaceholder.classList.remove('hidden');
+            correctedPlaceholder.textContent = 'Processing...';
+            showStatus('Processing... Please wait.', 'info');
+
+            // --- 3. Send Image to Backend ---
+            const formData = new FormData();
+            formData.append('file', file);
+
+            fetch(API_URL, {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                if (!response.ok) {
+                    // Try to get error message from server
+                    return response.json().then(err => {
+                        throw new Error(err.error || 'Server error');
+                    });
+                }
+                // The response is the image blob
+                return response.blob();
+            })
+            .then(imageBlob => {
+                // --- 4. Display Corrected Image ---
+                const imageUrl = URL.createObjectURL(imageBlob);
+                correctedImage.src = imageUrl;
+                correctedImage.classList.remove('hidden');
+                correctedPlaceholder.classList.add('hidden');
+                showStatus('Image corrected successfully!', 'success');
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                correctedPlaceholder.textContent = 'Failed to correct image.';
+                showStatus(`Error: ${error.message}. Is the Python server running?`, 'error');
+            });
+        });
+
+        function showStatus(message, type) {
+            statusMessage.textContent = message;
+            statusMessage.classList.remove('hidden', 'bg-blue-100', 'text-blue-700', 'bg-green-100', 'text-green-700', 'bg-red-100', 'text-red-700');
+            
+            if (type === 'info') {
+                statusMessage.classList.add('bg-blue-100', 'text-blue-700');
+            } else if (type === 'success') {
+                statusMessage.classList.add('bg-green-100', 'text-green-700');
+            } else if (type === 'error') {
+                statusMessage.classList.add('bg-red-100', 'text-red-700');
+            }
+        }
+    </script>
+</body>
+</html>
